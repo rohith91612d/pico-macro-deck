@@ -115,3 +115,7 @@ firmware/   boot.py, code.py, macros.json  (copy to CIRCUITPY)
 pc/         picodeck_stats.py, launchers, requirements.txt
 studio/     index.html  (PicoDeck Studio)
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE).
