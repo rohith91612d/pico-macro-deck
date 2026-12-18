@@ -1,0 +1,4 @@
+pyserial
+psutil
+nvidia-ml-py   # optional: NVIDIA GPU usage/temp
+pywin32        # optional: any GPU on Windows

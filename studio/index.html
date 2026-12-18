@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PicoDeck Studio</title>
+<meta name="claude:search" content="A browser-based configurator for a 9-key Raspberry Pi Pico macro pad whose OLED screen shows PC stats (CPU, GPU, RAM, network speed). You pick a key on the drawn device, assign a shortcut, typed text, media control or multi-step sequence, then save it to the Pico over Web Serial. Dark gaming-peripheral style control center, similar to keyboard and mouse configuration software.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#100e16;--panel:#18151f;--raise:#211d2b;--line:#2e2938;--ink:#ecebf2;--mute:#9a95a8;--ac:#8b5cf6;--ac2:#b69cff;--ok:#3ddc97;--bad:#ff5d6c}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Chakra Petch",Inter,sans-serif;margin:0;line-height:1.05}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--raise);border-radius:10px;padding:10px 14px;min-height:44px}
+button:hover{border-color:var(--ac)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ac2);outline-offset:2px}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px max(2vw,16px);border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:10px;margin-inline-end:auto}
+.brand svg{flex:none}
+.brand h1{font-size:22px;letter-spacing:.5px}
+.brand small{color:var(--mute);display:block;font-size:13px}
+.pill{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:99px;background:var(--bg);border:1px solid var(--line);font-size:14px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.pill.on .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dirty{color:var(--ac2);font-size:14px;display:none}
+.dirty.show{display:inline}
+</style>
+<header class="top">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="2" y="2" width="30" height="30" rx="8" fill="#8b5cf6"/><g fill="#100e16"><rect x="8" y="8" width="5" height="5" rx="1.5"/><rect x="14.5" y="8" width="5" height="5" rx="1.5"/><rect x="21" y="8" width="5" height="5" rx="1.5"/><rect x="8" y="14.5" width="5" height="5" rx="1.5"/><rect x="14.5" y="14.5" width="5" height="5" rx="1.5" fill="#fff"/><rect x="21" y="14.5" width="5" height="5" rx="1.5"/><rect x="8" y="21" width="5" height="5" rx="1.5"/><rect x="14.5" y="21" width="5" height="5" rx="1.5"/><rect x="21" y="21" width="5" height="5" rx="1.5"/></g></svg>
+    <div><h1>PicoDeck Studio</h1><small>9-key macro pad configurator</small></div>
+  </div>
+  <span class="dirty" id="dirty">Unsaved changes</span>
+  <div class="pill" id="pill"><span class="dot"></span><span id="status">Not connected</span></div>
+  <button class="pri" id="connect">Connect device</button>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(220px,270px) minmax(0,1fr) minmax(290px,360px);gap:16px;padding:16px max(2vw,16px);max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h2{font-size:18px;margin-bottom:12px}
+#lib{order:1}#stage{order:2}#edit{order:3}
+@media(max-width:1050px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#stage{grid-column:1/-1;order:1}#edit{order:2}#lib{order:3}}
+@media(max-width:700px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main>
+
+<style>
+#lib .grp{color:var(--mute);font-size:13px;margin:14px 0 6px}
+#lib .grid{display:flex;flex-direction:column;gap:6px}
+#lib button{display:flex;justify-content:space-between;gap:8px;text-align:start;padding:9px 12px;background:var(--bg)}
+#lib button span:last-child{color:var(--mute);font-size:13px;white-space:nowrap}
+#libList{max-height:calc(100vh - 230px);overflow:auto;padding-inline-end:4px}
+@media(max-width:1050px){#libList{max-height:420px}}
+</style>
+<section class="card" id="lib">
+  <h2>Function library</h2>
+  <input id="q" type="search" placeholder="Search shortcuts" aria-label="Search shortcuts">
+  <div id="libList"></div>
+</section>
+
+<style>
+#stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding-block:24px;background:radial-gradient(circle at 50% 35%,#251d3a 0,var(--panel) 65%)}
+.deck{width:min(100%,430px);background:#1d1a24;border-radius:26px;padding:22px 22px 26px;border:1px solid #39334a;box-shadow:0 28px 50px -20px #000,inset 0 1px 0 #4a4360,inset 0 -6px 0 #15121b;position:relative}
+.usb{position:absolute;top:-7px;left:50%;translate:-50% 0;width:46px;height:9px;border-radius:4px;background:#8d8a96;border:1px solid #55525d}
+.oled{container-type:inline-size;background:#050507;border-radius:8px;border:3px solid #0d0c10;aspect-ratio:2/1;width:62%;margin:0 auto 20px;padding:4% 3%;box-shadow:inset 0 0 0 1px #222;overflow:hidden}
+.oled pre{margin:0;color:#9fdcff;font:500 calc(100cqw / 22 / .6) / 1.22 "JetBrains Mono",monospace;white-space:pre;text-shadow:0 0 4px #3aa6ff88}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cap{aspect-ratio:1;border-radius:14px;background:#2a2633;border:1px solid #3b3547;box-shadow:inset 0 -6px 0 #1a1720,inset 0 1px 0 #4d465e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px;text-align:center;transition:transform .08s,box-shadow .15s}
+.cap b{font-family:"Chakra Petch",sans-serif;font-size:clamp(14px,3.4vw,19px);line-height:1.1;overflow-wrap:anywhere}
+.cap small{color:var(--mute);font-size:12px;line-height:1.2;overflow-wrap:anywhere}
+.cap em{font-style:normal;font-size:11px;color:#6f6980;position:absolute;margin:-58% 0 0 -58%}
+.cap{position:relative}
+.cap.sel{border-color:var(--ac);box-shadow:inset 0 -6px 0 #1a1720,0 0 0 2px var(--ac),0 0 22px #8b5cf666}
+.cap.hit{transform:translateY(3px);box-shadow:inset 0 -2px 0 #1a1720,0 0 0 2px var(--ok)}
+.cap.empty b{color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.note{color:var(--mute);font-size:13px;text-align:center;max-width:440px}
+</style>
+<section class="card" id="stage">
+  <div class="deck">
+    <div class="usb" aria-hidden="true"></div>
+    <div class="oled" aria-label="OLED preview"><pre id="oled"></pre></div>
+    <div class="keys" id="keys"></div>
+  </div>
+  <div class="tabs" id="oledMode" style="grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,300px)">
+    <button data-o="stats" class="on">OLED: PC stats</button>
+    <button data-o="keys">OLED: key names</button>
+  </div>
+  <p class="note" id="statsNote">Sample stats. On the real deck they come from picodeck_stats.py on your PC; with no stats, the OLED falls back to key names.</p>
+  <div class="bar">
+    <button class="pri" id="apply">Save to device</button>
+    <button id="reload">Read from device</button>
+    <button id="undo">Undo</button>
+  </div>
+  <div class="bar">
+    <button id="copy">Copy profile</button>
+    <button id="export">Export .json</button>
+    <label class="btnlike"><button id="importBtn" type="button">Import .json</button></label>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <button id="reset">Clear all</button>
+  </div>
+  <p class="note" id="sample">Sample macros loaded. Connect the Pico to load its saved macros.</p>
+</section>
+
+<style>
+#edit label.l{display:block;color:var(--mute);font-size:13px;margin:14px 0 6px}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:var(--bg);padding:4px;border-radius:12px;border:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:8px 2px;font-size:13px;border-radius:9px}
+.tabs button.on{background:var(--ac);color:#fff;font-weight:600}
+.mods{display:flex;gap:6px;flex-wrap:wrap}
+.mods button{flex:1 1 60px;background:var(--bg)}
+.mods button.on{background:#2c2142;border-color:var(--ac);color:var(--ac2)}
+.combo{margin-top:12px;padding:14px;border-radius:12px;background:var(--bg);border:1px dashed var(--line);font-family:"Chakra Petch",sans-serif;font-size:20px;text-align:center}
+.combo.rec{border-color:var(--ac);color:var(--ac2)}
+.row2{display:flex;gap:8px;margin-top:8px}
+.row2>*{flex:1}
+.step{display:grid;grid-template-columns:minmax(0,90px) minmax(0,1fr) minmax(0,74px) 44px;gap:6px;margin-bottom:6px}
+.step input,.step select{padding:8px;font-size:14px}
+.step input.bad{border-color:var(--bad)}
+.step button{padding:0}
+.hint{color:var(--mute);font-size:13px;margin-top:8px}
+.test{margin-top:16px;display:flex;gap:8px}
+.test button{flex:1}
+</style>
+<section class="card" id="edit">
+  <h2 id="edTitle">Key 1</h2>
+  <label class="l" for="name">Label on OLED (max 6 characters)</label>
+  <input id="name" maxlength="6" autocomplete="off">
+  <label class="l">Action</label>
+  <div class="tabs" id="tabs"></div>
+  <div id="pane"></div>
+  <div class="test">
+    <button id="testKey">Test on device</button>
+    <button id="clearKey">Clear key</button>
+  </div>
+</section>
+
+</main>
+
+<style>
+.log{margin:0 auto 24px;max-width:1500px;padding:0 max(2vw,16px)}
+.log details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.log summary{cursor:pointer;color:var(--mute)}
+.log pre{max-height:180px;overflow:auto;font:13px/1.4 "JetBrains Mono",monospace;color:var(--mute);margin:8px 0 0;white-space:pre-wrap}
+.toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;background:var(--raise);border:1px solid var(--ac);padding:12px 16px;border-radius:12px;max-width:min(92vw,520px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.show{opacity:1}
+.toast.err{border-color:var(--bad)}
+</style>
+<div class="log"><details><summary>Device log</summary><pre id="log"></pre></details></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- key data (adafruit_hid names) ----------
+const MODS=[['CONTROL','Ctrl'],['SHIFT','Shift'],['ALT','Alt'],['GUI','Win']];
+const MODSET=new Set(MODS.map(m=>m[0]));
+const NAMED=['ENTER','ESCAPE','BACKSPACE','TAB','SPACE','DELETE','INSERT','HOME','END','PAGE_UP','PAGE_DOWN','UP_ARROW','DOWN_ARROW','LEFT_ARROW','RIGHT_ARROW','PRINT_SCREEN','CAPS_LOCK','SCROLL_LOCK','PAUSE','APPLICATION','MINUS','EQUALS','LEFT_BRACKET','RIGHT_BRACKET','BACKSLASH','SEMICOLON','QUOTE','GRAVE_ACCENT','COMMA','PERIOD','FORWARD_SLASH'];
+const DIG=['ZERO','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE'];
+const KEYS=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ',...DIG,...Array.from({length:24},(_,i)=>'F'+(i+1)),...NAMED,...DIG.map(d=>'KEYPAD_'+d),'KEYPAD_ENTER','KEYPAD_PLUS','KEYPAD_MINUS','KEYPAD_ASTERISK','KEYPAD_FORWARD_SLASH','KEYPAD_PERIOD'];
+const VALID=new Set([...KEYS,...MODSET]);
+const PRETTY={CONTROL:'Ctrl',SHIFT:'Shift',ALT:'Alt',GUI:'Win',ESCAPE:'Esc',BACKSPACE:'Bksp',DELETE:'Del',INSERT:'Ins',PAGE_UP:'PgUp',PAGE_DOWN:'PgDn',UP_ARROW:'↑',DOWN_ARROW:'↓',LEFT_ARROW:'←',RIGHT_ARROW:'→',PRINT_SCREEN:'PrtSc',GRAVE_ACCENT:'`',MINUS:'-',EQUALS:'=',LEFT_BRACKET:'[',RIGHT_BRACKET:']',BACKSLASH:'\\',SEMICOLON:';',QUOTE:"'",COMMA:',',PERIOD:'.',FORWARD_SLASH:'/',APPLICATION:'Menu'};
+DIG.forEach((d,i)=>PRETTY[d]=String(i));
+const pk=k=>PRETTY[k]||(k.startsWith('KEYPAD_')?'Num '+pk(k.slice(7)):k.length>1&&!/^F\d/.test(k)?k[0]+k.slice(1).toLowerCase().replace(/_/g,' '):k);
+const CODEMAP={Enter:'ENTER',Escape:'ESCAPE',Backspace:'BACKSPACE',Tab:'TAB',Space:'SPACE',Delete:'DELETE',Insert:'INSERT',Home:'HOME',End:'END',PageUp:'PAGE_UP',PageDown:'PAGE_DOWN',ArrowUp:'UP_ARROW',ArrowDown:'DOWN_ARROW',ArrowLeft:'LEFT_ARROW',ArrowRight:'RIGHT_ARROW',PrintScreen:'PRINT_SCREEN',CapsLock:'CAPS_LOCK',ScrollLock:'SCROLL_LOCK',Pause:'PAUSE',ContextMenu:'APPLICATION',Minus:'MINUS',Equal:'EQUALS',BracketLeft:'LEFT_BRACKET',BracketRight:'RIGHT_BRACKET',Backslash:'BACKSLASH',Semicolon:'SEMICOLON',Quote:'QUOTE',Backquote:'GRAVE_ACCENT',Comma:'COMMA',Period:'PERIOD',Slash:'FORWARD_SLASH',NumpadEnter:'KEYPAD_ENTER',NumpadAdd:'KEYPAD_PLUS',NumpadSubtract:'KEYPAD_MINUS',NumpadMultiply:'KEYPAD_ASTERISK',NumpadDivide:'KEYPAD_FORWARD_SLASH',NumpadDecimal:'KEYPAD_PERIOD'};
+const codeToKey=c=>CODEMAP[c]||(/^Key[A-Z]$/.test(c)?c[3]:/^Digit\d$/.test(c)?DIG[+c[5]]:/^Numpad\d$/.test(c)?'KEYPAD_'+DIG[+c[6]]:/^F\d{1,2}$/.test(c)?c:null);
+const MEDIA=[['VOLUME_INCREMENT','Volume up'],['VOLUME_DECREMENT','Volume down'],['MUTE','Mute'],['PLAY_PAUSE','Play / pause'],['SCAN_NEXT_TRACK','Next track'],['SCAN_PREVIOUS_TRACK','Previous track'],['STOP','Stop'],['FAST_FORWARD','Fast forward'],['REWIND','Rewind'],['BRIGHTNESS_INCREMENT','Brightness up'],['BRIGHTNESS_DECREMENT','Brightness down'],['EJECT','Eject']];
+const MNAME=Object.fromEntries(MEDIA);
+const ALIAS={CTRL:'CONTROL',WIN:'GUI',WINDOWS:'GUI',CMD:'GUI',COMMAND:'GUI',ESC:'ESCAPE',DEL:'DELETE',RETURN:'ENTER',UP:'UP_ARROW',DOWN:'DOWN_ARROW',LEFT:'LEFT_ARROW',RIGHT:'RIGHT_ARROW',PGUP:'PAGE_UP',PGDN:'PAGE_DOWN',PRTSC:'PRINT_SCREEN','`':'GRAVE_ACCENT','/':'FORWARD_SLASH','-':'MINUS','=':'EQUALS'};
+const parseCombo=s=>s.split('+').map(x=>x.trim().toUpperCase()).filter(Boolean).map(x=>ALIAS[x]||(/^\d$/.test(x)?DIG[+x]:x));
+const comboText=ks=>ks.map(pk).join(' + ');
+
+// ---------- library ----------
+const K=(...k)=>({type:'keys',keys:k}),M=c=>({type:'media',code:c});
+const LIB=[
+ ['Edit',[['Copy',K('CONTROL','C')],['Cut',K('CONTROL','X')],['Paste',K('CONTROL','V')],['Undo',K('CONTROL','Z')],['Redo',K('CONTROL','Y')],['SelAll',K('CONTROL','A')],['Save',K('CONTROL','S')],['Find',K('CONTROL','F')]]],
+ ['System',[['Lock',K('GUI','L')],['TaskMg',K('CONTROL','SHIFT','ESCAPE')],['Desk',K('GUI','D')],['Run',K('GUI','R')],['Files',K('GUI','E')],['Shot',K('GUI','SHIFT','S')],['Setup',K('GUI','I')],['AltTab',K('ALT','TAB')],['Close',K('ALT','F4')],['Emoji',K('GUI','PERIOD')]]],
+ ['Media',[['Vol+',M('VOLUME_INCREMENT')],['Vol-',M('VOLUME_DECREMENT')],['Mute',M('MUTE')],['Play',M('PLAY_PAUSE')],['Next',M('SCAN_NEXT_TRACK')],['Prev',M('SCAN_PREVIOUS_TRACK')]]],
+ ['Browser',[['NewTab',K('CONTROL','T')],['ClsTab',K('CONTROL','W')],['Reopen',K('CONTROL','SHIFT','T')],['Reload',K('F5')],['Incog',K('CONTROL','SHIFT','N')]]],
+ ['Developer',[['Term',K('CONTROL','GRAVE_ACCENT')],['Cmnt',K('CONTROL','FORWARD_SLASH')],['CmdPal',K('CONTROL','SHIFT','P')],['Format',K('SHIFT','ALT','F')],['CMD',{type:'seq',steps:[{type:'keys',keys:['GUI','R'],delay:400},{type:'text',text:'cmd\n',delay:50}]}]]]
+];
+const summary=a=>!a||a.type==='none'?'Unassigned':a.type==='keys'?comboText(a.keys):a.type==='text'?'Types “'+(a.text.length>14?a.text.slice(0,14)+'…':a.text).replace(/\n/g,'↵')+'”':a.type==='media'?MNAME[a.code]||a.code:a.type==='seq'?a.steps.length+' step sequence':'';
+
+// ---------- state ----------
+const blank=()=>({version:1,keys:Array.from({length:9},(_,i)=>({name:'K'+(i+1),action:{type:'none'}}))});
+const SAMPLE={version:1,keys:[['Copy',K('CONTROL','C')],['Paste',K('CONTROL','V')],['Lock',K('GUI','L')],['Vol+',M('VOLUME_INCREMENT')],['Vol-',M('VOLUME_DECREMENT')],['Mute',M('MUTE')],['Play',M('PLAY_PAUSE')],['Shot',K('GUI','SHIFT','S')],['CMD',LIB[4][1][4][1]]].map(([n,a])=>({name:n,action:a}))};
+let cfg,sel=0,dirty=false,hist=[],deviceCfg=null;
+const clone=o=>JSON.parse(JSON.stringify(o));
+const save=()=>{try{localStorage.setItem('picodeck.draft',JSON.stringify(cfg))}catch(e){}};
+const push=()=>{hist.push(JSON.stringify(cfg));if(hist.length>60)hist.shift()};
+const setDirty=d=>{dirty=d;$('dirty').classList.toggle('show',d&&!!port)};
+const change=fn=>{push();fn();setDirty(true);save();render()};
+
+// ---------- toast & log ----------
+let tt;
+const toast=(m,err)=>{const t=$('toast');t.textContent=m;t.className='toast show'+(err?' err':'');clearTimeout(tt);tt=setTimeout(()=>t.className='toast',3800)};
+const log=m=>{const l=$('log');l.textContent+=new Date().toLocaleTimeString()+'  '+m+'\n';l.scrollTop=l.scrollHeight};
+
+// ---------- render ----------
+const oledText=status=>{const n=cfg.keys.map(k=>(k.name||'').slice(0,6));let r=[0,1,2].map(i=>n.slice(i*3,i*3+3).map(x=>x.padEnd(7)).join(''));return status.slice(0,21)+'\n'+r.join('\n')};
+let oledStatus='Macro Deck ready',oledMode='stats',flashName='',flashT=0;
+const st={cpu:34,gpu:21,ram:58,dn:12.4,up:1.8};
+const barTxt=v=>{const n=Math.round(v/100*12);return '['+'█'.repeat(n)+'·'.repeat(12-n)+']'};
+const statsText=()=>['CPU','GPU','RAM'].map(n=>{const v=st[n.toLowerCase()];return n+String(v).padStart(3)+'% '+barTxt(v)}).join('\n')+'\nD'+st.dn.toFixed(1).padStart(5)+' U'+st.up.toFixed(1).padStart(5)+' Mbps';
+const drawOled=()=>{const o=$('oled');o.style.fontSize='';o.style.textAlign='';
+ if(Date.now()<flashT){o.style.fontSize='calc(100cqw / 7 / .6)';o.style.textAlign='center';o.textContent='\n'+flashName}
+ else o.textContent=oledMode==='stats'?statsText():oledText(oledStatus)};
+const walk=(v,lo,hi,s)=>Math.max(lo,Math.min(hi,v+(Math.random()-.5)*s));
+setInterval(()=>{st.cpu=Math.round(walk(st.cpu,3,97,18));st.gpu=Math.round(walk(st.gpu,0,99,14));st.ram=Math.round(walk(st.ram,40,85,3));st.dn=walk(st.dn,0,95,9);st.up=walk(st.up,0,20,2);drawOled()},1000);
+function render(){
+ $('keys').innerHTML=cfg.keys.map((k,i)=>`<button class="cap${i===sel?' sel':''}${k.action.type==='none'?' empty':''}" data-i="${i}" aria-label="Key ${i+1}: ${esc(k.name)}"><em>${i+1}</em><b>${esc(k.name||'—')}</b><small>${esc(summary(k.action))}</small></button>`).join('');
+ drawOled();
+ renderEditor();
+}
+const TYPES=[['none','None'],['keys','Shortcut'],['text','Text'],['media','Media'],['seq','Sequence']];
+let recording=false;
+function renderEditor(){
+ const k=cfg.keys[sel],a=k.action;
+ $('edTitle').textContent='Key '+(sel+1);
+ if(document.activeElement!==$('name'))$('name').value=k.name;
+ $('tabs').innerHTML=TYPES.map(([t,l])=>`<button data-t="${t}" class="${a.type===t?'on':''}">${l}</button>`).join('');
+ let h='';
+ if(a.type==='none')h='<p class="hint">This key does nothing. Pick an action type above, or click a function in the library.</p>';
+ if(a.type==='keys'){
+  const main=a.keys.filter(x=>!MODSET.has(x))[0]||'';
+  h=`<label class="l">Modifiers</label><div class="mods">${MODS.map(([m,l])=>`<button data-m="${m}" class="${a.keys.includes(m)?'on':''}" aria-pressed="${a.keys.includes(m)}">${l}</button>`).join('')}</div>
+  <label class="l" for="mainKey">Key</label><select id="mainKey"><option value="">(modifier only)</option>${KEYS.map(x=>`<option value="${x}"${x===main?' selected':''}>${esc(pk(x))}</option>`).join('')}</select>
+  <div class="combo${recording?' rec':''}" id="combo">${recording?'Press a key combination…':esc(comboText(a.keys)||'No keys')}</div>
+  <div class="row2"><button id="rec">${recording?'Cancel':'Record combo'}</button></div>
+  <p class="hint">Windows grabs some combos (like Win + L) before the browser sees them. Set those with the modifier buttons.</p>`;
+ }
+ if(a.type==='text')h=`<label class="l" for="txt">Text to type</label><input id="txt" value="${esc(a.text)}" autocomplete="off"><label class="l"><input type="checkbox" id="enter" ${a.text.endsWith('\n')?'checked':''} style="width:auto;min-height:0"> Press Enter after typing</label><p class="hint">US keyboard layout, plain ASCII characters only.</p>`;
+ if(a.type==='media')h=`<label class="l" for="media">Media control</label><select id="media">${MEDIA.map(([c,l])=>`<option value="${c}"${c===a.code?' selected':''}>${l}</option>`).join('')}</select>`;
+ if(a.type==='seq')h=`<label class="l">Steps (delay in ms after each)</label><div id="steps">${a.steps.map((s,i)=>`<div class="step" data-s="${i}"><select data-f="type" aria-label="Step ${i+1} type">${[['keys','Keys'],['text','Text'],['media','Media']].map(([t,l])=>`<option value="${t}"${s.type===t?' selected':''}>${l}</option>`).join('')}</select>${s.type==='media'?`<select data-f="val" aria-label="Step ${i+1} media">${MEDIA.map(([c,l])=>`<option value="${c}"${c===s.code?' selected':''}>${l}</option>`).join('')}</select>`:`<input data-f="val" aria-label="Step ${i+1} value" value="${esc(s.type==='keys'?s.keys.join('+'):s.text.replace(/\n/g,'\\n'))}" class="${s.type==='keys'&&!s.keys.every(x=>VALID.has(x))?'bad':''}" placeholder="${s.type==='keys'?'CTRL+R':'text'}">`}<input data-f="delay" type="number" min="0" max="5000" step="10" value="${s.delay??50}" aria-label="Step ${i+1} delay"><button data-del="${i}" aria-label="Remove step ${i+1}">✕</button></div>`).join('')}</div><button id="addStep" style="width:100%">Add step</button><p class="hint">Keys: CTRL+SHIFT+ESC, WIN+R, ALT+F4. Text: use \\n for Enter.</p>`;
+ $('pane').innerHTML=h;
+}
+
+// ---------- editor events ----------
+$('keys').addEventListener('click',e=>{const b=e.target.closest('.cap');if(!b)return;sel=+b.dataset.i;recording=false;flashName=(cfg.keys[sel].name||'K'+(sel+1)).slice(0,6);flashT=Date.now()+1000;render();setTimeout(drawOled,1050)});
+$('oledMode').addEventListener('click',e=>{const o=e.target.dataset.o;if(!o)return;oledMode=o;[...$('oledMode').children].forEach(b=>b.classList.toggle('on',b.dataset.o===o));flashT=0;drawOled()});
+$('name').addEventListener('input',e=>{const v=e.target.value.slice(0,6);if(cfg.keys[sel].name===v)return;push();cfg.keys[sel].name=v;setDirty(true);save();$('keys').children[sel].querySelector('b').textContent=v||'—';drawOled()});
+$('tabs').addEventListener('click',e=>{const t=e.target.dataset.t;if(!t)return;const a=cfg.keys[sel].action;if(a.type===t)return;
+ change(()=>{cfg.keys[sel].action=t==='none'?{type:'none'}:t==='keys'?{type:'keys',keys:['CONTROL','C']}:t==='text'?{type:'text',text:''}:t==='media'?{type:'media',code:'VOLUME_INCREMENT'}:{type:'seq',steps:[{type:'keys',keys:['GUI','R'],delay:400},{type:'text',text:'notepad\n',delay:50}]}})});
+$('pane').addEventListener('click',e=>{
+ const a=cfg.keys[sel].action,t=e.target;
+ if(t.dataset.m){const m=t.dataset.m;change(()=>{a.keys=a.keys.includes(m)?a.keys.filter(x=>x!==m):[...MODS.map(x=>x[0]).filter(x=>x===m||a.keys.includes(x)),...a.keys.filter(x=>!MODSET.has(x))]})}
+ if(t.id==='rec'){recording=!recording;renderEditor()}
+ if(t.id==='addStep')change(()=>a.steps.push({type:'keys',keys:['ENTER'],delay:50}));
+ if(t.dataset.del!==undefined)change(()=>a.steps.splice(+t.dataset.del,1));
+});
+$('pane').addEventListener('change',e=>{
+ const a=cfg.keys[sel].action,t=e.target;
+ if(t.id==='mainKey')change(()=>{a.keys=[...a.keys.filter(x=>MODSET.has(x)),...(t.value?[t.value]:[])]});
+ if(t.id==='media')change(()=>a.code=t.value);
+ if(t.id==='enter')change(()=>{a.text=a.text.replace(/\n$/,'')+(t.checked?'\n':'')});
+ const row=t.closest('.step');
+ if(row){const s=a.steps[+row.dataset.s],f=t.dataset.f;
+  change(()=>{
+   if(f==='type'){const d=s.delay??50;a.steps[+row.dataset.s]=t.value==='keys'?{type:'keys',keys:['ENTER'],delay:d}:t.value==='text'?{type:'text',text:'',delay:d}:{type:'media',code:'PLAY_PAUSE',delay:d}}
+   if(f==='val'){if(s.type==='keys')s.keys=parseCombo(t.value);else if(s.type==='text')s.text=t.value.replace(/\\n/g,'\n');else s.code=t.value}
+   if(f==='delay')s.delay=Math.max(0,Math.min(5000,+t.value||0));
+  })}
+});
+$('pane').addEventListener('input',e=>{if(e.target.id!=='txt')return;const a=cfg.keys[sel].action,end=a.text.endsWith('\n');push();a.text=e.target.value+(end?'\n':'');setDirty(true);save();$('keys').children[sel].querySelector('small').textContent=summary(a)});
+addEventListener('keydown',e=>{
+ if(!recording)return;e.preventDefault();e.stopPropagation();
+ if(e.key==='Escape'&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){recording=false;renderEditor();return}
+ const main=codeToKey(e.code);if(!main)return;
+ const ks=[];if(e.ctrlKey)ks.push('CONTROL');if(e.shiftKey)ks.push('SHIFT');if(e.altKey)ks.push('ALT');if(e.metaKey)ks.push('GUI');ks.push(main);
+ recording=false;change(()=>cfg.keys[sel].action={type:'keys',keys:ks});
+},true);
+
+// library
+const renderLib=()=>{const q=$('q').value.trim().toLowerCase();
+ $('libList').innerHTML=LIB.map(([g,items],gi)=>{const f=items.map((it,ii)=>[it,ii]).filter(([[n,a]])=>!q||(n+' '+g+' '+summary(a)).toLowerCase().includes(q));
+  return f.length?`<div class="grp">${g}</div><div class="grid">${f.map(([[n,a],ii])=>`<button data-g="${gi}" data-it="${ii}"><span>${esc(n)}</span><span>${esc(summary(a))}</span></button>`).join('')}</div>`:''}).join('')||'<p class="hint">No match.</p>'};
+$('q').addEventListener('input',renderLib);
+$('libList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const [n,a]=LIB[+b.dataset.g][1][+b.dataset.it];
+ change(()=>{cfg.keys[sel]={name:n.slice(0,6),action:clone(a)}});if(sel<8){sel++;render()}toast('Assigned '+n);});
+
+// toolbar
+$('undo').onclick=()=>{if(!hist.length)return toast('Nothing to undo');cfg=JSON.parse(hist.pop());setDirty(true);save();render()};
+$('clearKey').onclick=()=>change(()=>cfg.keys[sel]={name:'K'+(sel+1),action:{type:'none'}});
+$('reset').onclick=()=>change(()=>cfg=blank());
+const profileText=()=>JSON.stringify(cfg,null,1);
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(profileText());toast('Profile copied as JSON')}catch(e){toast('Copy blocked here. Use Export instead.',1)}};
+$('export').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([profileText()],{type:'application/json'}));a.download='picodeck-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}catch(e){toast('Download blocked here. Use Copy profile.',1)}};
+$('importBtn').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const c=JSON.parse(await f.text());if(!Array.isArray(c.keys)||c.keys.length!==9)throw 0;change(()=>cfg=c);toast('Profile imported')}catch(x){toast('Not a valid 9-key profile',1)}e.target.value=''};
+
+// ---------- Web Serial ----------
+let port=null,reader=null,writer=null,readDone=null,writeDone=null,pending=null,chain=Promise.resolve();
+const setConn=(on,label)=>{$('pill').classList.toggle('on',on);$('status').textContent=label;$('connect').textContent=on?'Disconnect':'Connect device';setDirty(dirty)};
+async function openPort(p){
+ await p.open({baudRate:115200});
+ const dec=new TextDecoderStream();readDone=p.readable.pipeTo(dec.writable).catch(()=>{});reader=dec.readable.getReader();
+ const enc=new TextEncoderStream();writeDone=enc.readable.pipeTo(p.writable).catch(()=>{});writer=enc.writable.getWriter();
+ port=p;readLoop(p);
+}
+async function readLoop(p){let buf='';
+ try{while(true){const {value,done}=await reader.read();if(done)break;buf+=value;let i;
+  while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line)continue;
+   let m;try{m=JSON.parse(line)}catch(e){continue}
+   log('← '+line.slice(0,200));if(pending){const r=pending;pending=null;r(m)}}}}
+ catch(e){}
+}
+async function closePort(){
+ const p=port;port=null;
+ try{await reader?.cancel()}catch(e){}try{await readDone}catch(e){}
+ try{await writer?.close()}catch(e){}try{await writeDone}catch(e){}
+ try{await p?.close()}catch(e){}
+ reader=writer=null;
+}
+const send=(obj,ms=2500)=>chain=chain.then(()=>new Promise((res,rej)=>{
+ if(!writer)return rej(new Error('Not connected'));
+ const timer=setTimeout(()=>{pending=null;rej(new Error('No reply'))},ms);
+ pending=m=>{clearTimeout(timer);res(m)};
+ const s=JSON.stringify(obj);log('→ '+s.slice(0,200));writer.write(s+'\n').catch(rej);
+})).catch(e=>{throw e});
+async function tryPort(p){
+ try{await openPort(p)}catch(e){log('open failed: '+e.message);return false}
+ try{const r=await send({cmd:'ping'},1500);if(r&&r.dev==='pico-macro')return r}catch(e){chain=Promise.resolve()}
+ await closePort();return false;
+}
+async function connect(){
+ if(!('serial' in navigator))return toast('Web Serial is not available here. Open the downloaded PicoDeck Studio file in Chrome or Edge on your computer.',1);
+ try{
+  let chosen;
+  try{chosen=await navigator.serial.requestPort({filters:[{usbVendorId:0x239A},{usbVendorId:0x2E8A}]})}catch(e){if(e.name==='NotFoundError')return;throw e}
+  setConn(false,'Connecting…');
+  const ports=[chosen,...(await navigator.serial.getPorts()).filter(p=>p!==chosen)];
+  let info=false;for(const p of ports){info=await tryPort(p);if(info)break}
+  if(!info){setConn(false,'Not connected');return toast('No macro deck answered. The Pico shows two ports: connect again and pick the other one. Check boot.py and code.py are on the Pico.',1)}
+  setConn(true,'PicoDeck · fw '+info.fw);toast('Connected');await readDevice();
+ }catch(e){setConn(false,'Not connected');toast(e.message,1);log('error: '+e.message)}
+}
+async function readDevice(){
+ try{const r=await send({cmd:'get'});if(!r.ok)throw new Error(r.err);push();cfg=r.config;deviceCfg=clone(cfg);$('sample').textContent='Showing the macros saved on your Pico.';setDirty(false);save();render();toast('Loaded saved macros from device')}
+ catch(e){toast('Read failed: '+e.message,1)}
+}
+$('connect').onclick=async()=>{if(port){await closePort();setConn(false,'Not connected')}else connect()};
+$('reload').onclick=()=>port?readDevice():toast('Connect the device first',1);
+$('apply').onclick=async()=>{
+ if(!port)return toast('Connect the device first. Your edits are kept in this browser.',1);
+ const bad=cfg.keys.findIndex(k=>k.action.type==='seq'&&k.action.steps.some(s=>s.type==='keys'&&!s.keys.every(x=>VALID.has(x))));
+ if(bad>=0){sel=bad;render();return toast('Key '+(bad+1)+' has an unknown key name in its sequence',1)}
+ try{const r=await send({cmd:'set',config:cfg},4000);if(r.ok){deviceCfg=clone(cfg);setDirty(false);oledStatus='Saved';render();toast('Saved to device')}else toast(r.err,1)}
+ catch(e){toast('Save failed: '+e.message,1)}
+};
+$('testKey').onclick=async()=>{
+ if(!port)return toast('Connect the device first',1);
+ if(dirty)return toast('Save to device first, then test',1);
+ const c=$('keys').children[sel];c.classList.add('hit');setTimeout(()=>c.classList.remove('hit'),250);
+ try{const r=await send({cmd:'test',key:sel});toast(r.ok?'Ran key '+(sel+1):r.err,!r.ok)}catch(e){toast(e.message,1)}
+};
+if('serial' in navigator)navigator.serial.addEventListener('disconnect',e=>{if(e.target===port){port=null;reader=writer=null;setConn(false,'Disconnected');toast('Device unplugged',1)}});
+
+// ---------- boot ----------
+function start(d){
+ let draft=null;try{draft=JSON.parse(localStorage.getItem('picodeck.draft'))}catch(e){}
+ cfg=d?.cfg||(draft&&draft.keys?.length===9?draft:clone(SAMPLE));sel=d?.sel|0;
+ if(draft&&!d?.cfg)$('sample').textContent='Your last draft from this browser. Connect the Pico to load its saved macros.';
+ renderLib();render();
+}
+window.claude?.hot?.snapshot?.(()=>({cfg,sel}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

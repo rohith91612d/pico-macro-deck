@@ -1,0 +1,13 @@
+{"version": 1, "keys": [
+ {"name": "Copy",  "action": {"type": "keys", "keys": ["CONTROL", "C"]}},
+ {"name": "Paste", "action": {"type": "keys", "keys": ["CONTROL", "V"]}},
+ {"name": "Lock",  "action": {"type": "keys", "keys": ["GUI", "L"]}},
+ {"name": "Vol+",  "action": {"type": "media", "code": "VOLUME_INCREMENT"}},
+ {"name": "Vol-",  "action": {"type": "media", "code": "VOLUME_DECREMENT"}},
+ {"name": "Mute",  "action": {"type": "media", "code": "MUTE"}},
+ {"name": "Play",  "action": {"type": "media", "code": "PLAY_PAUSE"}},
+ {"name": "Email", "action": {"type": "text", "text": "rohith@example.com"}},
+ {"name": "Term",  "action": {"type": "seq", "steps": [
+    {"type": "keys", "keys": ["GUI", "R"], "delay": 300},
+    {"type": "text", "text": "cmd\n", "delay": 50}]}}
+]}
