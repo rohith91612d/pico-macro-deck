@@ -1,5 +1,9 @@
 # PicoDeck
 
+<p align="center">
+  <img src="images/top.jpg" alt="PicoDeck: Raspberry Pi Pico with 9 coloured buttons and an OLED on perfboard" width="420">
+</p>
+
 A 9-key USB macro deck built on a Raspberry Pi Pico, with an SSD1306 OLED that shows live PC stats (CPU, GPU, RAM, network) and a browser-based configurator.
 
 - **9 programmable keys**: shortcuts, typed text, media keys, or multi-step sequences
@@ -7,6 +11,18 @@ A 9-key USB macro deck built on a Raspberry Pi Pico, with an SSD1306 OLED that s
 - **OLED**: live CPU / GPU / RAM bars and download/upload speed, or the 3×3 key names
 - **Mode button**: switches the OLED between stats and key names
 - **PicoDeck Studio**: web configurator over Web Serial (Chrome / Edge), no install
+
+## Build photos
+
+Hand-wired on a 7×9 cm double-sided perfboard. The Pico sits in female headers so it can be removed, and the OLED is on a small stripboard riser above it. The back is wired point-to-point with solder bridges for the shared GND rails, and the wiring is covered with hot glue for strain relief and insulation.
+
+| Angled view | Side view |
+|---|---|
+| <img src="images/angled.jpg" alt="Angled view of the macro deck" width="380"> | <img src="images/side.jpg" alt="Side view showing the Pico in headers and the OLED riser" width="380"> |
+
+| Back wiring (before glue) | Back (finished, hot-glued) |
+|---|---|
+| <img src="images/wiring-back.jpg" alt="Point-to-point wiring on the back of the perfboard" width="380"> | <img src="images/back-hot-glue.jpg" alt="Back of the board covered in hot glue" width="380"> |
 
 ## Hardware
 
