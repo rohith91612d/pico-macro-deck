@@ -1,7 +1,7 @@
 # PicoDeck
 
 <p align="center">
-  <img src="images/top.jpg" alt="PicoDeck: Raspberry Pi Pico with 9 coloured buttons and an OLED on perfboard" width="420">
+  <img src="images/oled-stats.jpg" alt="PicoDeck showing live CPU, GPU, RAM and network stats on the OLED" width="420">
 </p>
 
 A 9-key USB macro deck built on a Raspberry Pi Pico, with an SSD1306 OLED that shows live PC stats (CPU, GPU, RAM, network) and a browser-based configurator.
@@ -12,13 +12,31 @@ A 9-key USB macro deck built on a Raspberry Pi Pico, with an SSD1306 OLED that s
 - **Mode button**: switches the OLED between stats and key names
 - **PicoDeck Studio**: web configurator over Web Serial (Chrome / Edge), no install
 
+## In action
+
+| Live PC stats | Key names screen |
+|---|---|
+| <img src="images/oled-stats.jpg" alt="OLED showing CPU, GPU and RAM bars and network speed" width="380"> | <img src="images/oled-keys.jpg" alt="OLED showing the 3x3 key labels" width="380"> |
+
+| Key press: Play | Key press: Next |
+|---|---|
+| <img src="images/press-play.jpg" alt="OLED flashing Play after a key press" width="380"> | <img src="images/press-next.jpg" alt="OLED flashing Next after a key press" width="380"> |
+
+| Mode button → Keys | Mode button → Stats |
+|---|---|
+| <img src="images/mode-keys.jpg" alt="OLED flashing Keys after pressing the mode button" width="380"> | <img src="images/mode-stats.jpg" alt="OLED flashing Stats after pressing the mode button" width="380"> |
+
 ## Build photos
 
 Hand-wired on a 7×9 cm double-sided perfboard. The Pico sits in female headers so it can be removed, and the OLED is on a small stripboard riser above it. The back is wired point-to-point with solder bridges for the shared GND rails, and the wiring is covered with hot glue for strain relief and insulation.
 
-| Angled view | Side view |
+| Top view | Angled view |
 |---|---|
-| <img src="images/angled.jpg" alt="Angled view of the macro deck" width="380"> | <img src="images/side.jpg" alt="Side view showing the Pico in headers and the OLED riser" width="380"> |
+| <img src="images/top.jpg" alt="Top view of the Pico, 9 buttons and OLED" width="380"> | <img src="images/angled.jpg" alt="Angled view of the macro deck" width="380"> |
+
+| Side view | |
+|---|---|
+| <img src="images/side.jpg" alt="Side view showing the Pico in headers and the OLED riser" width="380"> | |
 
 | Back wiring (before glue) | Back (finished, hot-glued) |
 |---|---|
